@@ -239,6 +239,12 @@ let gameState = {
   carX: 0, // Posisi relatif -1 (kiri), 0 (tengah), 1 (kanan)
   targetCarX: 0,
   carAnimX: 180,
+  opponent: {
+    lane: 1,
+    z: 20,
+    animX: canvas.width / 2,
+    speed: 4.5
+  },
   roadSegments: [],
   gameInterval: null,
   isRunning: false,
@@ -285,6 +291,14 @@ function initLevel(levelId) {
   gameState.targetCarX = 0;
   gameState.carAnimX = canvas.width / 2;
   gameState.frameCount = 0;
+  
+  // Inisialisasi Lawan (AI)
+  gameState.opponent = {
+    lane: Math.random() > 0.5 ? 1 : -1,
+    z: 30,
+    animX: canvas.width / 2,
+    speed: lvl.speed * 0.9
+  };
   
   document.getElementById('hud-level').innerText = `LVL ${levelId}`;
   updateHUD();
