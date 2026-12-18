@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Piksel Balap 3D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #111;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'Courier New', Courier, monospace;
+    color: #fff;
+  }
+  #game-container {
+    width: 360px;
+    height: 640px;
+    background: #222;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 0 20px rgba(0,0,0,0.8);
+    display: flex;
+    flex-direction: column;
+  }
+  canvas {
+    display: block;
+    background: #000;
+  }
+  .screen {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.85);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    z-index: 10;
+    text-align: center;
+  }
+  .hidden { display: none !important; }
+  h1 { font-size: 28px; color: #ff0; margin-bottom: 10px; text-shadow: 3px 3px #f00; }
+  h2 { font-size: 20px; color: #0ff; margin-bottom: 15px; }
+  p { font-size: 14px; margin-bottom: 20px; line-height: 1.4; }
+  .btn {
+    background: #f00;
+    color: #fff;
+    border: 4px solid #ff0;
+    padding: 12px 24px;
+    font-size: 18px;
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: bold;
+    cursor: pointer;
+    margin: 8px;
+    box-shadow: 0 4px 0 #900;
+    transition: 0.1s;
+    width: 80%;
+    max-width: 240px;
+  }
+  .btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 #900;
+  }
+  .btn-green { background: #0a0; border-color: #0ff; box-shadow: 0 4px 0 #050; }
+  .btn-green:active { box-shadow: 0 0 0 #050; }
+  .btn-blue { background: #00a; border-color: #ff0; box-shadow: 0 4px 0 #005; }
+  .btn-blue:active { box-shadow: 0 0 0 #005; }
+  
+  #hud {
+    position: absolute;
+    top: 0; left: 0; width: 100%;
+    padding: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 5;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+    font-size: 14px;
+    font-weight: bold;
+  }
+  .hud-item { background: rgba(0,0,0,0.5); padding: 5px 10px; border: 2px solid #555; }
+  
+  #controls {
+    height: 140px;
+    background: #333;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    border-top: 4px solid #444;
+    z-index: 5;
+  }
+  .ctrl-btn {
+    width: 100px;
+    height: 100px;
+    background: #555;
+    border: 4px solid #777;
+    border-radius: 12px;
+    font-size: 32px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #222;
+  }
+  .ctrl-btn:active {
+    transform: translateY(6px);
+    box-shadow: 0 0 0 #222;
+    background: #666;
+  }
+
+  #level-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+    width: 100%;
+    padding: 5px;
+    margin-bottom: 10px;
+  }
+  .level-card {
+    background: #444;
+    border: 2px solid #666;
+    padding: 10px 5px;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: 60px;
+  }
+  .level-card.unlocked { background: #005; border-color: #0ff; color: #ff0; }
+  .level-card.completed { background: #050; border-color: #0f0; color: #fff; }
+  .level-card.locked { opacity: 0.5; cursor: not-allowed; }
+
+  #pause-btn {
+    background: #555;
+    border: 2px solid #fff;
+    color: #fff;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-weight: bold;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-item" id="hud-level">LVL 1</div>
+    <div class="hud-item" id="hud-score">JARAK: 0m</div>
+    <div class="hud-item" id="hud-lives">❤️ 3</div>
+    <button id="pause-btn">⏸</button>
+  </div>
+
+  <!-- Canvas Game -->
+  <canvas id="gameCanvas" width="360" height="500"></canvas>
+
+  <!-- Kontrol Sentuh -->
+  <div id="controls" class="hidden">
+    <div class="ctrl-btn" id="btn-left">◀</div>
+    <div class="ctrl-btn" id="btn-right">▶</div>
+  </div>
+
+  <!-- Layar Judul -->
+  <div id="screen-title" class="screen">
+    <h1>PIKSEL BALAP 3D</h1>
+    <p>Game balapan arcade retro. Hindari rintangan, capai garis finis!</p>
+    <button class="btn" id="start-btn">MAIN</button>
+  </div>
+
+  <!-- Layar Pilih Level -->
+  <div id="screen-levels" class="screen hidden">
+    <h2>PILIH LEVEL</h2>
+    <div id="level-grid"></div>
+    <button class="btn btn-blue" id="back-to-title">KEMBALI</button>
+  </div>
+
+  <!-- Layar Jeda -->
+  <div id="screen-pause" class="screen hidden">
+    <h2>PERMAINAN DIJEDA</h2>
+    <button class="btn btn-green" id="resume-btn">LANJUTKAN</button>
+    <button class="btn btn-blue" id="restart-level-btn">ULANGI</button>
+    <button class="btn" id="quit-btn">PILIH LEVEL</button>
+  </div>
+
+  <!-- Layar Game Over -->
+  <div id="screen-gameover" class="screen hidden">
+    <h1 style="color:#f00;">GAGAL!</h1>
+    <p id="gameover-text">Mobilmu hancur menabrak rintangan.</p>
+    <button class="btn btn-blue" id="retry-btn">MAIN LAGI</button>
+    <button class="btn" id="gameover-menu-btn">PILIH LEVEL</button>
+  </div>
+
+  <!-- Layar Menang Level -->
+  <div id="screen-win" class="screen hidden">
+    <h1 style="color:#0f0;">MENANG!</h1>
+    <p id="win-text">Level selesai dengan baik!</p>
+    <button class="btn btn-green" id="next-level-btn">LEVEL BERIKUTNYA</button>
+    <button class="btn btn-blue" id="win-menu-btn">PILIH LEVEL</button>
+  </div>
+</div>
+
+<script>
+const levelsData = [
+  { id: 1, name: "Pemanasan Kota", target: 300, speed: 4, obstacles: ['barrier'], spawnRate: 90 },
+  { id: 2, name: "Jalanan Padat", target: 400, speed: 5, obstacles: ['barrier', 'cone'], spawnRate: 80 },
+  { id: 3, name: "Tikungan Tajam", target: 500, speed: 6, obstacles: ['barrier', 'oil'], spawnRate: 75 },
+  { id: 4, name: "Zona Bahaya", target: 600, speed: 6, obstacles: ['cone', 'oil', 'barrier'], spawnRate: 70 },
+  { id: 5, name: "Uji Nyali I", target: 700, speed: 7, obstacles: ['barrier', 'rock'], spawnRate: 65 },
+  { id: 6, name: "Sirkuit Malam", target: 800, speed: 7, obstacles: ['oil', 'rock'], spawnRate: 60 },
+  { id: 7, name: "Kecepatan Tinggi", target: 900, speed: 8, obstacles: ['barrier', 'cone', 'rock'], spawnRate: 55 },
+  { id: 8, name: "Labirin Aspal", target: 1000, speed: 8, obstacles: ['oil', 'barrier', 'cone'], spawnRate: 50 },
+  { id: 9, name: "Uji Nyali II", target: 1100, speed: 9, obstacles: ['rock', 'oil'], spawnRate: 48 },
+  { id: 10, name: "Garis Api", target: 1200, speed: 9, obstacles: ['barrier', 'rock', 'oil'], spawnRate: 45 },
+  { id: 11, name: "Akselerasi Maut", target: 1300, speed: 10, obstacles: ['cone', 'rock', 'barrier'], spawnRate: 42 },
+  { id: 12, name: "Badai Piksel", target: 1400, speed: 10, obstacles: ['oil', 'cone', 'rock'], spawnRate: 40 },
+  { id: 13, name: "Trek Ekstrim", target: 1500, speed: 11, obstacles: ['barrier', 'rock', 'oil', 'cone'], spawnRate: 38 },
+  { id: 14, name: "Uji Nyali III", target: 1600, speed: 11, obstacles: ['rock', 'oil', 'barrier'], spawnRate: 35 },
+  { id: 15, name: "Juara Sejati", target: 2000, speed: 12, obstacles: ['barrier', 'cone', 'oil', 'rock'], spawnRate: 30 }
+];
+
+let gameState = {
+  currentLevel: 1,
+  unlockedLevel: 1,
+  score: 0,
+  lives: 3,
+  distance: 0,
+  targetDistance: 300,
+  speed: 5,
+  obstacles: [],
+  carX: 0, // Posisi relatif -1 (kiri), 0 (tengah), 1 (kanan)
+  targetCarX: 0,
+  carAnimX: 180,
+  roadSegments: [],
+  gameInterval: null,
+  isRunning: false,
+  isPaused: false,
+  frameCount: 0,
+  allowedObstacles: []
+};
+
+// Load progress dari localStorage
+function loadProgress() {
+  const saved = localStorage.getItem('pixel_racers_progress');
+  if (saved) {
+    const data = JSON.parse(saved);
+    gameState.unlockedLevel = data.unlockedLevel || 1;
+  }
+}
+
+function saveProgress() {
+  localStorage.setItem('pixel_racers_progress', JSON.stringify({
+    unlockedLevel: gameState.unlockedLevel
+  }));
+}
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Inisialisasi Road Segments untuk efek 3D pseudo
+const totalSegments = 100;
+const segmentLength = 20;
+for(let i=0; i<totalSegments; i++) {
+  gameState.roadSegments.push({index: i, color: i % 2 === 0 ? '#333' : '#222', line: i % 4 === 0});
+}
+
+function initLevel(levelId) {
+  const lvl = levelsData.find(l => l.id === levelId);
+  gameState.currentLevel = levelId;
+  gameState.targetDistance = lvl.target;
+  gameState.speed = lvl.speed;
+  gameState.allowedObstacles = lvl.obstacles;
+  gameState.distance = 0;
+  gameState.lives = 3;
+  gameState.obstacles = [];
+  gameState.carX = 0;
+  gameState.targetCarX = 0;
+  gameState.carAnimX = canvas.width / 2;
+  gameState.frameCount = 0;
+  
+  document.getElementById('hud-level').innerText = `LVL ${levelId}`;
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById('hud-score').innerText = `JARAK: ${gameState.distance}/${gameState.targetDistance}m`;
+  document.getElementById('hud-lives').innerText = '❤️'.repeat(gameState.lives);
+}
+
+// Render Grafis 3D Pseudo dengan Canvas
+function render() {
+  ctx.fillStyle = '#111827'; // Langit malam/latar belakang
+  ctx.fillRect(0, 0, canvas.width, canvas.height/2);
+
+  ctx.fillStyle = '#1f2937'; // Tanah/Pinggir jalan
+  ctx.fillRect(0, canvas.height/2, canvas.width, canvas.height/2);
+
+  // Gambar Jalan 3D
+  let baseWidth = 240;
+  let topWidth = 40;
+  let horizonY = canvas.height / 2;
+  let roadHeight = canvas.height / 2;
+
+  // Rumput/Pinggir jalan
+  ctx.fillStyle = gameState.currentLevel % 2 === 0 ? '#15803d' : '#b91c1c';
+  ctx.beginPath();
+  ctx.moveTo(0, horizonY);
+  ctx.lineTo(canvas.width, horizonY);
+  ctx.lineTo(canvas.width, canvas.height);
+  ctx.lineTo(0, canvas.height);
+  ctx.fill();
+
+  // Badan Jalan
+  ctx.fillStyle = '#374151';
+  ctx.beginPath();
+  ctx.moveTo(canvas.width/2 - topWidth/2, horizonY);
+  ctx.lineTo(canvas.width/2 + topWidth/2, horizonY);
+  ctx.lineTo(canvas.width/2 + baseWidth/2, canvas.height);
+  ctx.lineTo(canvas.width/2 - baseWidth/2, canvas.height);
+  ctx.fill();
+
+  // Garis Tengah Jalan (Bergerak sesuai kecepatan)
+  let offset = (gameState.frameCount * gameState.speed) % 40;
+  for(let y = horizonY + offset; y < canvas.height; y += 40) {
+    let progress = (y - horizonY) / roadHeight;
+    let currentW = topWidth + (baseWidth - topWidth) * progress;
+    let lineW = 6 * progress;
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(canvas.width/2 - lineW/2, y, lineW, 20 * progress);
+  }
+
+  // Render Rintangan
+  gameState.obstacles.forEach(obs => {
+    let progress = obs.z / 100; // 0 (jauh) sampai 1 (dekat)
+    if(progress < 0 || progress > 1) return;
+
+    let roadWAtZ = topWidth + (baseWidth - topWidth) * progress;
+    let screenX = canvas.width/2 + (obs.lane * (roadWAtZ / 3)) - (15 * progress);
+    let screenY = horizonY + (roadHeight * progress) - (30 * progress);
+    let size = 40 * progress;
+
+    ctx.font = `${Math.max(12, Math.floor(size))}px monospace`;
+    let emoji = '🚧';
+    if(obs.type === 'cone') emoji = '⚠️';
+    if(obs.type === 'oil') emoji = '🛢️';
+    if(obs.type === 'rock') emoji = '🪨';
+
+    ctx.fillText(emoji, screenX, screenY);
+  });
+
+  // Render Mobil Pemain
+  let carW = 60;
+  let carH = 40;
+  let targetScreenX = canvas.width/2 + (gameState.targetCarX * 60) - (carW/2);
+  gameState.carAnimX += (targetScreenX - gameState.carAnimX) * 0.3; // Efek geser halus
+
+  let carY = canvas.height - 70;
+  
+  // Gambar bayangan mobil
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(gameState.carAnimX + 5, carY + 30, carW - 10, 10);
+
+  // Gambar Mobil Piksel (Emoji / Kotak)
+  ctx.font = '36px monospace';
+  ctx.fillText('🏎️', gameState.carAnimX, carY + 25);
+}
+
+// Logika Game Loop
+function update() {
+  if (!gameState.isRunning || gameState.isPaused) return;
+
+  gameState.frameCount++;
+  gameState.distance += Math.floor(gameState.speed / 2);
+
+  // Spawn rintangan
+  const lvl = levelsData.find(l => l.id === gameState.currentLevel);
+  if (gameState.frameCount % lvl.spawnRate === 0) {
+    let lanes = [-1, 0, 1];
+    let randomLane = lanes[Math.floor(Math.random() * lanes.length)];
+    let randomType = lvl.obstacles[Math.floor(Math.random() * lvl.obstacles.length)];
+    
+    gameState.obstacles.push({
+      z: 0, // 0 artinya di cakrawala, 100 artinya di depan pemain
+      lane: randomLane,
+      type: randomType
+    });
+  }
+
+  // Perbarui posisi rintangan
+  for (let i = gameState.obstacles.length - 1; i >= 0; i--) {
+    let obs = gameState.obstacles[i];
+    obs.z += gameState.speed * 0.8;
+
+    // Deteksi tabrakan saat z mendekati 100
+    if (obs.z >= 90 && obs.z <= 100) {
+      if (obs.lane === gameState.targetCarX) {
+        // Tabrakan!
+        gameState.lives--;
+        gameState.obstacles.splice(i, 1);
+        updateHUD();
+
+        // Efek kedip atau getar bisa ditambahkan di sini
+        if (gameState.lives <= 0) {
+          gameOver();
+          return;
+        }
+      }
+    }
+
+    // Hapus rintangan yang sudah lewat
+    if (obs.z > 105) {
+      gameState.obstacles.splice(i, 1);
+    }
+  }
+
+  // Cek Kondisi Menang
+  if (gameState.distance >= gameState.targetDistance) {
+    levelWin();
+    return;
+  }
+
+  updateHUD();
+  render();
+  gameState.gameInterval = requestAnimationFrame(update);
+}
+
+function startGame() {
+  hideAllScreens();
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('controls').classList.remove('hidden');
+  gameState.isRunning = true;
+  gameState.isPaused = false;
+  initLevel(gameState.currentLevel);
+  update();
+}
+
+function pauseGame() {
+  gameState.isPaused = true;
+  document.getElementById('screen-pause').classList.remove('hidden');
+}
+
+function resumeGame() {
+  document.getElementById('screen-pause').classList.add('hidden');
+  gameState.isPaused = false;
+  update();
+}
+
+function gameOver() {
+  gameState.isRunning = false;
+  cancelAnimationFrame(gameState.gameInterval);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('controls').classList.add('hidden');
+  document.getElementById('screen-gameover').classList.remove('hidden');
+}
+
+function levelWin() {
+  gameState.isRunning = false;
+  cancelAnimationFrame(gameState.gameInterval);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('controls').classList.add('hidden');
+
+  // Buka level berikutnya
+  if (gameState.currentLevel >= gameState.unlockedLevel && gameState.currentLevel < levelsData.length) {
+    gameState.unlockedLevel = gameState.currentLevel + 1;
+    saveProgress();
+  }
+
+  if (gameState.currentLevel === levelsData.length) {
+    document.getElementById('win-text').innerText = "Luar biasa! Kamu telah menamatkan semua level!";
+    document.getElementById('next-level-btn').classList.add('hidden');
+  } else {
+    document.getElementById('win-text').innerText = `Level ${gameState.currentLevel} berhasil diselesaikan!`;
+    document.getElementById('next-level-btn').classList.remove('hidden');
+  }
+
+  document.getElementById('screen-win').classList.remove('hidden');
+}
+
+function hideAllScreens() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+}
+
+function showLevelSelect() {
+  hideAllScreens();
+  const grid = document.getElementById('level-grid');
+  grid.innerHTML = '';
+
+  levelsData.forEach(lvl => {
+    const card = document.createElement('div');
+    card.className = 'level-card';
+    if (lvl.id < gameState.unlockedLevel) {
+      card.classList.add('completed');
+      card.innerHTML = `<b>Lvl ${lvl.id}</b><span>✔ Selesai</span>`;
+    } else if (lvl.id === gameState.unlockedLevel) {
+      card.classList.add('unlocked');
+      card.innerHTML = `<b>Lvl ${lvl.id}</b><span>⭐ Buka</span>`;
+    } else {
+      card.classList.add('locked');
+      card.innerHTML = `<b>Lvl ${lvl.id}</b><span>🔒 Kunci</span>`;
+    }
+
+    if (lvl.id <= gameState.unlockedLevel) {
+      card.onclick = () => {
+        gameState.currentLevel = lvl.id;
+        startGame();
+      };
+    }
+    grid.appendChild(card);
+  });
+
+  document.getElementById('screen-levels').classList.remove('hidden');
+}
+
+// Kontrol Gerakan Mobil
+function moveLeft() {
+  if (!gameState.isRunning || gameState.isPaused) return;
+  if (gameState.targetCarX > -1) gameState.targetCarX--;
+}
+
+function moveRight() {
+  if (!gameState.isRunning || gameState.isPaused) return;
+  if (gameState.targetCarX < 1) gameState.targetCarX++;
+}
+
+// Event Listeners Tombol
+document.getElementById('start-btn').onclick = showLevelSelect;
+document.getElementById('back-to-title').onclick = () => {
+  hideAllScreens();
+  document.getElementById('screen-title').classList.remove('hidden');
+};
+document.getElementById('pause-btn').onclick = pauseGame;
+document.getElementById('resume-btn').onclick = resumeGame;
+document.getElementById('restart-level-btn').onclick = () => {
+  document.getElementById('screen-pause').classList.add('hidden');
+  startGame();
+};
+document.getElementById('quit-btn').onclick = () => {
+  document.getElementById('screen-pause').classList.add('hidden');
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('controls').classList.add('hidden');
+  showLevelSelect();
+};
+document.getElementById('retry-btn').onclick = startGame;
+document.getElementById('gameover-menu-btn').onclick = showLevelSelect;
+document.getElementById('next-level-btn').onclick = () => {
+  if (gameState.currentLevel < levelsData.length) {
+    gameState.currentLevel++;
+    startGame();
+  } else {
+    showLevelSelect();
+  }
+};
+document.getElementById('win-menu-btn').onclick = showLevelSelect;
+
+document.getElementById('btn-left').onclick = moveLeft;
+document.getElementById('btn-right').onclick = moveRight;
+
+// Kontrol Keyboard (untuk dukungan desktop)
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'a') moveLeft();
+  if (e.key === 'ArrowRight' || e.key === 'd') moveRight();
+  if (e.key === 'Escape') {
+    if (gameState.isRunning && !gameState.isPaused) pauseGame();
+    else if (gameState.isPaused) resumeGame();
+  }
+});
+
+// Inisialisasi awal
+loadProgress();
+render();
+</script>
+</body>
+</html>
